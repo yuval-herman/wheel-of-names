@@ -1,0 +1,332 @@
+#include "./raylib/raylib.h"
+#include "raylib/raymath.h"
+#include <math.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+// *Really* minimal PCG32 code / (c) 2014 M.E. O'Neill / pcg-random.org
+// Licensed under Apache License 2.0 (NO WARRANTY, etc. see website)
+
+typedef struct {
+  uint64_t state;
+  uint64_t inc;
+} pcg32_random_t;
+
+uint32_t pcg32_random_r(pcg32_random_t *rng) {
+  uint64_t oldstate = rng->state;
+  // Advance internal state
+  rng->state = oldstate * 6364136223846793005ULL + (rng->inc | 1);
+  // Calculate output function (XSH RR), uses old state for max ILP
+  uint32_t xorshifted = ((oldstate >> 18u) ^ oldstate) >> 27u;
+  uint32_t rot = oldstate >> 59u;
+  return (xorshifted >> rot) | (xorshifted << ((-rot) & 31));
+}
+
+void pcg32_srandom_r(pcg32_random_t *rng, uint64_t initstate,
+                     uint64_t initseq) {
+  rng->state = 0U;
+  rng->inc = (initseq << 1u) | 1u;
+  pcg32_random_r(rng);
+  rng->state += initstate;
+  pcg32_random_r(rng);
+}
+
+uint32_t pcg32_boundedrand_r(pcg32_random_t *rng, uint32_t bound) {
+  uint32_t threshold = -bound % bound;
+
+  for (;;) {
+    uint32_t r = pcg32_random_r(rng);
+    if (r >= threshold)
+      return r % bound;
+  }
+}
+
+#define ARR_SIZE(arr) (sizeof(arr) / sizeof(*arr))
+
+static const unsigned char arimo_font_data[] = {
+#embed "./Arimo-VariableFont_wght.ttf"
+};
+
+static const unsigned char tick_sound_data[] = {
+#embed "./ding.mp3"
+};
+
+static const Color colors[] = {
+    LIGHTGRAY, GRAY,   DARKGRAY, YELLOW,     GOLD,      ORANGE,  PINK,
+    RED,       MAROON, GREEN,    LIME,       DARKGREEN, SKYBLUE, BLUE,
+    DARKBLUE,  PURPLE, VIOLET,   DARKPURPLE, BEIGE,     BROWN,   DARKBROWN,
+};
+
+static const unsigned colors_count = ARR_SIZE(colors);
+
+static void usage(char *argv[]) {
+  fprintf(stderr, "%s spin_time spin_speed names...\n", *argv);
+}
+
+static int *code_points_from_unicode_str_arr(char **str_arr, unsigned arr_size,
+                                             int *result_count) {
+  if (arr_size == 0 || !str_arr) {
+    fprintf(stderr,
+            "attempt to load codepoints for zero length string array\n");
+    return 0;
+  }
+
+  char *merged_string;
+  unsigned merged_string_length = 0;
+  for (unsigned arr_idx = 0; arr_idx < arr_size; arr_idx++) {
+    merged_string_length += strlen(str_arr[arr_idx]);
+  }
+  merged_string = malloc(merged_string_length);
+  unsigned m_idx = 0;
+  for (unsigned arr_idx = 0; arr_idx < arr_size; arr_idx++) {
+    const unsigned str_len = strlen(str_arr[arr_idx]);
+    for (unsigned i = 0; i < str_len; i++) {
+      merged_string[m_idx++] = str_arr[arr_idx][i];
+    }
+  }
+
+  int codepointCount = 0;
+  int *codepoints = LoadCodepoints(merged_string, &codepointCount);
+  free(merged_string);
+
+  int codepointsNoDupsCount = codepointCount;
+  int *codepointsNoDups = calloc(codepointCount, sizeof(int));
+  memcpy(codepointsNoDups, codepoints, codepointCount * sizeof(int));
+
+  // Remove duplicates
+  for (int i = 0; i < codepointsNoDupsCount; i++) {
+    for (int j = i + 1; j < codepointsNoDupsCount; j++) {
+      if (codepointsNoDups[i] == codepointsNoDups[j]) {
+        for (int k = j; k < codepointsNoDupsCount - 1; k++)
+          codepointsNoDups[k] = codepointsNoDups[k + 1];
+
+        codepointsNoDupsCount--;
+        j--;
+      }
+    }
+  }
+
+  *result_count = codepointsNoDupsCount;
+
+  // resize to free unneeded memory
+  codepointsNoDups =
+      realloc(codepointsNoDups, codepointsNoDupsCount * sizeof(int));
+  return codepointsNoDups;
+}
+
+static double get_wheel_speed(unsigned spin_frames, unsigned spin_end_frame,
+                             double max_spin_speed) {
+  // Use some shorter variable names here so the formula is more readable
+  // Max speed the wheel will reach
+  const double h = max_spin_speed;
+  // The frame at which the wheel shall reach its maximum speed
+  const double m = spin_end_frame/4.0f;
+  // The smoothness of transition between speeds (the slope of the function)
+  const double k = 5;
+  // The frame at which the wheel reaches 0
+  const double l = spin_end_frame;
+  // The current frame since the wheel started spinning
+  const double x = spin_frames;
+
+  return h*pow(x/m, k*m/l)*pow((l-x)/(l-m), k*(l-m)/l);
+}
+
+static Font load_font_for_args(int argc, char **argv, int font_size) {
+  int codepointCount = 0;
+  int *codepointsNoDups =
+      code_points_from_unicode_str_arr(argv, argc, &codepointCount);
+
+  // Load font containing all the provided codepoint glyphs
+  // A texture font atlas is automatically generated
+  Font font =
+      LoadFontFromMemory(".ttf", arimo_font_data, ARR_SIZE(arimo_font_data),
+                         font_size, codepointsNoDups, codepointCount);
+
+  free(codepointsNoDups);
+
+  // Set bilinear scale filter for better font scaling
+  SetTextureFilter(font.texture, TEXTURE_FILTER_BILINEAR);
+
+  return font;
+}
+
+void reverse_string(char **strings, unsigned str_count) {
+  for (unsigned i = 0; i < str_count; i++) {
+    int len;
+    int *name_codepoints = LoadCodepoints(strings[i], &len);
+
+    for (int c_idx = 0; c_idx < len / 2; c_idx++) {
+      const int temp = name_codepoints[c_idx];
+      name_codepoints[c_idx] = name_codepoints[len - 1 - c_idx];
+      name_codepoints[len - 1 - c_idx] = temp;
+    }
+    char *name_utf = LoadUTF8(name_codepoints, len);
+
+    memcpy(strings[i], name_utf, strlen(name_utf));
+
+    free(name_codepoints);
+    free(name_utf);
+  }
+}
+
+int main(int argc, char **argv) {
+  if (argc < 4) {
+    fprintf(stderr, "At least one name is required.\n");
+    usage(argv);
+    return 1;
+  }
+
+  const unsigned spin_end_frame = atoi(argv[1]);
+  if (spin_end_frame <= 0) {
+    fprintf(stderr, "spin_time must be a positive integer\n");
+    usage(argv);
+    return 1;
+  }
+  const unsigned spin_start_speed = atoi(argv[2]);
+  if (spin_start_speed <= 0) {
+    fprintf(stderr, "spin_speed must be a positive integer\n");
+    usage(argv);
+    return 1;
+  }
+
+  // init and set constants
+
+  pcg32_random_t rng;
+  pcg32_srandom_r(&rng, time(NULL) ^ (intptr_t)&printf,
+                  ~time(NULL) ^ (intptr_t)&pcg32_random_r);
+
+  char **names = argv + 3;
+  const unsigned name_count = argc - 3;
+  const double angle_fraction = 360.0f / name_count;
+
+  const float traingle_width = 20;
+  const float traingle_height = 20;
+
+  // text consts
+  const float font_size = 22;
+
+#ifdef REVERSE_NAMES
+  reverse_string(names, name_count);
+#endif
+
+  SetConfigFlags(FLAG_WINDOW_RESIZABLE | FLAG_MSAA_4X_HINT);
+  InitWindow(800, 600, "Wheel of names");
+
+  InitAudioDevice();
+
+  Wave wave =
+      LoadWaveFromMemory(".mp3", tick_sound_data, ARR_SIZE(tick_sound_data));
+
+  Sound tick_sound = LoadSoundFromWave(wave);
+
+  UnloadWave(wave);
+
+  Font font = load_font_for_args(name_count, names, font_size * 2);
+
+  SetTargetFPS(60);
+
+  double wheel_angle = 0;
+  bool is_spinning = false;
+  unsigned spin_frames = 0;
+  char *winner_name = NULL;
+  unsigned winner_idx;
+  while (!WindowShouldClose()) {
+    double spin_speed = 0;
+    if (is_spinning) {
+      spin_speed =
+          get_wheel_speed(spin_frames++, spin_end_frame, spin_start_speed);
+      wheel_angle += spin_speed;
+
+      if (Wrap(wheel_angle + 0.5f * angle_fraction, 0, angle_fraction) <=
+          spin_speed)
+        PlaySound(tick_sound);
+
+      if (spin_frames >= spin_end_frame) {
+        is_spinning = false;
+        wheel_angle = Wrap(wheel_angle, 0, 360);
+
+        winner_idx = name_count - (int)roundf(wheel_angle / angle_fraction);
+        // In the case where the marker lands on the first half of the first
+        // name in the circle, we get 0, so we need to bring it back within the
+        // limits.
+        if (winner_idx >= name_count)
+          winner_idx = 0;
+        winner_name = names[winner_idx];
+      }
+    }
+
+    if (IsKeyPressed(KEY_SPACE)) {
+      is_spinning = true;
+      spin_frames = 0;
+      wheel_angle = pcg32_boundedrand_r(&rng, 360);
+      winner_name = NULL;
+    }
+
+    BeginDrawing();
+    ClearBackground(RAYWHITE);
+
+    const Vector2 screen_center = {GetScreenWidth() / 2.0,
+                                   GetScreenHeight() / 2.0};
+
+    const float radius = GetScreenHeight() * 0.5 * 0.8;
+
+    DrawCircleV(screen_center, radius, LIGHTGRAY);
+
+    // i must be int for later calculation require negative numbers
+    for (int i = 0; i < (int)name_count; i++) {
+      const char *text = names[i];
+      const Vector2 measurements = MeasureTextEx(font, text, font_size, 1);
+      const double text_angle = i * angle_fraction + wheel_angle;
+
+      int line_thickness = 1;
+      DrawCircleSector(screen_center, radius,
+                       (i * 2 - 1) * angle_fraction / 2 + wheel_angle,
+                       (i * 2 + 1) * angle_fraction / 2 + wheel_angle, 0,
+                       colors[i % colors_count]);
+      DrawCircleSectorLinesEx(screen_center, radius,
+                              (i * 2 - 1) * angle_fraction / 2 + wheel_angle,
+                              (i * 2 + 1) * angle_fraction / 2 + wheel_angle, 0,
+                              line_thickness * 0.5, BLACK);
+
+      DrawTextPro(font, text, screen_center,
+                  (Vector2){-(radius - measurements.x) / 2, measurements.y / 2},
+                  text_angle, font_size, 1, BLACK);
+    }
+
+    Vector2 point = {(GetScreenWidth() + radius + radius) / 2 - traingle_width,
+                     screen_center.y};
+    DrawTriangle(
+        point,
+        (Vector2){point.x + traingle_width, point.y + traingle_height / 2},
+        (Vector2){point.x + traingle_width, point.y - traingle_height / 2},
+        YELLOW);
+
+    if (winner_name) {
+      const Rectangle winner_rect = {
+          .width = GetScreenWidth() / 2.0f,
+          .height = GetScreenHeight() / 2.0f,
+          .x = GetScreenWidth() / 4.0f,
+          .y = GetScreenHeight() / 4.0f,
+      };
+
+      DrawRectangleRounded(winner_rect, 0.25, 0,
+                           colors[winner_idx % colors_count]);
+      DrawRectangleRoundedLines(winner_rect, 0.25, 0, BLACK);
+
+      float w_font_size = font_size * 2;
+      Vector2 w_meausrments = MeasureTextEx(font, winner_name, w_font_size, 1);
+      DrawTextEx(
+          font, winner_name,
+          Vector2Subtract(screen_center, Vector2Scale(w_meausrments, 0.5f)),
+          w_font_size, 1, BLACK);
+    }
+    EndDrawing();
+  }
+
+  CloseAudioDevice();
+  CloseWindow();
+  return 0;
+}
