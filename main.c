@@ -118,12 +118,12 @@ static int *code_points_from_unicode_str_arr(char **str_arr, unsigned arr_size,
 }
 
 static double get_wheel_speed(unsigned spin_frames, unsigned spin_end_frame,
-                             double max_spin_speed) {
+                              double max_spin_speed) {
   // Use some shorter variable names here so the formula is more readable
   // Max speed the wheel will reach
   const double h = max_spin_speed;
   // The frame at which the wheel shall reach its maximum speed
-  const double m = spin_end_frame/4.0f;
+  const double m = spin_end_frame / 4.0f;
   // The smoothness of transition between speeds (the slope of the function)
   const double k = 5;
   // The frame at which the wheel reaches 0
@@ -131,7 +131,7 @@ static double get_wheel_speed(unsigned spin_frames, unsigned spin_end_frame,
   // The current frame since the wheel started spinning
   const double x = spin_frames;
 
-  return h*pow(x/m, k*m/l)*pow((l-x)/(l-m), k*(l-m)/l);
+  return h * pow(x / m, k * m / l) * pow((l - x) / (l - m), k * (l - m) / l);
 }
 
 static Font load_font_for_args(int argc, char **argv, int font_size) {
