@@ -1,5 +1,7 @@
-#include "./raylib/raylib.h"
+#include "raylib/raylib.h"
 #include "raylib/raymath.h"
+#include <errno.h>
+#include <getopt.h>
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -44,6 +46,7 @@ uint32_t pcg32_boundedrand_r(pcg32_random_t *rng, uint32_t bound) {
   }
 }
 
+#define FPS 60
 #define ARR_SIZE(arr) (sizeof(arr) / sizeof(*arr))
 
 static const unsigned char arimo_font_data[] = {
@@ -61,10 +64,6 @@ static const Color colors[] = {
 };
 
 static const unsigned colors_count = ARR_SIZE(colors);
-
-static void usage(char *argv[]) {
-  fprintf(stderr, "%s spin_time spin_speed names...\n", *argv);
-}
 
 static int *code_points_from_unicode_str_arr(char **str_arr, unsigned arr_size,
                                              int *result_count) {
@@ -172,23 +171,138 @@ void reverse_string(char **strings, unsigned str_count) {
   }
 }
 
-int main(int argc, char **argv) {
-  if (argc < 4) {
-    fprintf(stderr, "At least one name is required.\n");
-    usage(argv);
-    return 1;
+/*
+Options I want to support:
+-h, --help      - Show help
+-m, --max_speed - Max speed the wheel reaches
+-t, --spin_time - Time in seconds the wheel will spin before stopping
+*/
+
+#define short_no_argument ""
+#define short_required_argument ":"
+#define short_optional_argument "::"
+
+// X-macro for args, defines X as (long_name, short_name, has_arg, default,
+// description)
+#define ARGS                                                                   \
+  X(help, h, no_argument, false, "Show help")                                  \
+  X(max_speed, m, required_argument, 15, "Max speed the wheel reaches")        \
+  X(spin_time, t, required_argument, 10,                                       \
+    "Time in seconds the wheel will spin before stopping")
+
+typedef struct {
+  bool help;
+  unsigned max_speed;
+  unsigned spin_time;
+  char **names;
+  unsigned names_count;
+} Configs;
+
+static void usage() {
+  fprintf(stderr, "\nUsage:\n");
+  fprintf(stderr, " wheelofnames [options] [--] [names]\n\n");
+  fprintf(stderr, "Options:\n");
+#define X(long_name, short_name, has_arg, default, description)                \
+  fprintf(stderr, " -%c, --%-20s %s\n", *#short_name, #long_name, description);
+  ARGS
+#undef X
+}
+
+// Following
+// https://ftp.gnu.org/old-gnu/Manuals/glibc-2.2.3/html_node/libc_516.html
+Configs parse_args(int argc, char **argv) {
+  Configs conf = {
+#define X(long_name, short_name, has_arg, default, description)                \
+  .long_name = default,
+      ARGS
+#undef X
+  };
+  int c;
+
+  static struct option long_options[] = {
+#define X(long_name, short_name, has_arg, default, description)                \
+  {#long_name, has_arg, 0, *#short_name},
+      ARGS
+#undef X
+      {0},
+  };
+
+  while (true) {
+    char *endptr;
+    errno = 0;
+    /* getopt_long stores the option index here. */
+    int option_index = 0;
+
+#define X(long_name, short_name, has_arg, default, description)                \
+  #short_name short_##has_arg
+    c = getopt_long(argc, argv, ARGS, long_options, &option_index);
+#undef X
+
+    /* Detect the end of the options. */
+    if (c == -1)
+      break;
+
+    switch (c) {
+    case 'h':
+      // We never actually return from this function if the user pass the help
+      // flag. If another handling is required, changing this behaviour should
+      // be trivial.
+      usage();
+      exit(0);
+      break;
+
+    case 'm':
+      long max_speed = strtol(optarg, &endptr, 10);
+
+      if (errno == ERANGE || *endptr != '\0' || endptr == optarg ||
+          max_speed < 0) {
+        fprintf(stderr, "Invalid integer for --max_speed: '%s'\n", optarg);
+        exit(1);
+      }
+
+      conf.max_speed = max_speed;
+      break;
+
+    case 't':
+      long spin_time = strtol(optarg, &endptr, 10);
+
+      if (errno == ERANGE || *endptr != '\0' || endptr == optarg ||
+          spin_time < 0) {
+        fprintf(stderr, "Invalid integer for --spin_time: '%s'\n", optarg);
+        exit(1);
+      }
+
+      conf.spin_time = spin_time;
+      break;
+
+    case '?':
+      /* getopt_long already printed an error message. */
+      break;
+
+    default:
+      fprintf(stderr,
+              "%s encountered an unrecoverable error while parsing arguments\n",
+              *argv);
+      exit(1);
+    }
   }
 
-  const unsigned spin_end_frame = atoi(argv[1]);
-  if (spin_end_frame <= 0) {
-    fprintf(stderr, "spin_time must be a positive integer\n");
-    usage(argv);
-    return 1;
-  }
-  const unsigned spin_start_speed = atoi(argv[2]);
-  if (spin_start_speed <= 0) {
-    fprintf(stderr, "spin_speed must be a positive integer\n");
-    usage(argv);
+  conf.names = argv + optind;
+  conf.names_count = argc - optind;
+  printf("non-option ARGV-elements: ");
+  for (unsigned i = 0; i < conf.names_count; i++)
+    printf("%s ", conf.names[i]);
+  putchar('\n');
+
+  return conf;
+}
+
+int main(int argc, char **argv) {
+  Configs conf = parse_args(argc, argv);
+
+  if (conf.names_count < 1) {
+    fprintf(stderr, "At least one name is required.\n");
+    usage();
     return 1;
   }
 
@@ -198,9 +312,7 @@ int main(int argc, char **argv) {
   pcg32_srandom_r(&rng, time(NULL) ^ (intptr_t)&printf,
                   ~time(NULL) ^ (intptr_t)&pcg32_random_r);
 
-  char **names = argv + 3;
-  const unsigned name_count = argc - 3;
-  const double angle_fraction = 360.0f / name_count;
+  const double angle_fraction = 360.0f / conf.names_count;
 
   const float traingle_width = 20;
   const float traingle_height = 20;
@@ -209,7 +321,7 @@ int main(int argc, char **argv) {
   const float font_size = 22;
 
 #ifdef REVERSE_NAMES
-  reverse_string(names, name_count);
+  reverse_string(conf.names, conf.names_count);
 #endif
 
   SetConfigFlags(FLAG_WINDOW_RESIZABLE | FLAG_MSAA_4X_HINT);
@@ -224,9 +336,9 @@ int main(int argc, char **argv) {
 
   UnloadWave(wave);
 
-  Font font = load_font_for_args(name_count, names, font_size * 2);
+  Font font = load_font_for_args(conf.names_count, conf.names, font_size * 2);
 
-  SetTargetFPS(60);
+  SetTargetFPS(FPS);
 
   double wheel_angle = 0;
   bool is_spinning = false;
@@ -237,24 +349,25 @@ int main(int argc, char **argv) {
     double spin_speed = 0;
     if (is_spinning) {
       spin_speed =
-          get_wheel_speed(spin_frames++, spin_end_frame, spin_start_speed);
+          get_wheel_speed(spin_frames++, conf.spin_time * FPS, conf.max_speed);
       wheel_angle += spin_speed;
 
       if (Wrap(wheel_angle + 0.5f * angle_fraction, 0, angle_fraction) <=
           spin_speed)
         PlaySound(tick_sound);
 
-      if (spin_frames >= spin_end_frame) {
+      if (spin_frames >= conf.spin_time * FPS) {
         is_spinning = false;
         wheel_angle = Wrap(wheel_angle, 0, 360);
 
-        winner_idx = name_count - (int)roundf(wheel_angle / angle_fraction);
+        winner_idx =
+            conf.names_count - (int)roundf(wheel_angle / angle_fraction);
         // In the case where the marker lands on the first half of the first
         // name in the circle, we get 0, so we need to bring it back within the
         // limits.
-        if (winner_idx >= name_count)
+        if (winner_idx >= conf.names_count)
           winner_idx = 0;
-        winner_name = names[winner_idx];
+        winner_name = conf.names[winner_idx];
       }
     }
 
@@ -276,8 +389,8 @@ int main(int argc, char **argv) {
     DrawCircleV(screen_center, radius, LIGHTGRAY);
 
     // i must be int for later calculation require negative numbers
-    for (int i = 0; i < (int)name_count; i++) {
-      const char *text = names[i];
+    for (int i = 0; i < (int)conf.names_count; i++) {
+      const char *text = conf.names[i];
       const Vector2 measurements = MeasureTextEx(font, text, font_size, 1);
       const double text_angle = i * angle_fraction + wheel_angle;
 
