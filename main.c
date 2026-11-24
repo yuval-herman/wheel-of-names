@@ -325,6 +325,14 @@ Configs parse_args(int argc, char **argv) {
   return conf;
 }
 
+// Does not take into account alpha
+float get_color_luma(Color c) { return c.r * 0.3f + c.g * 0.59f + c.b * 0.11f; }
+
+// Returns a color that would be readable on bg
+Color get_text_color_for_bg(Color bg) {
+  return get_color_luma(bg) > 138 ? BLACK : WHITE;
+}
+
 int main(int argc, char **argv) {
   conf = parse_args(argc, argv);
 
@@ -422,10 +430,10 @@ int main(int argc, char **argv) {
       const double text_angle = i * angle_fraction + wheel_angle;
 
       int line_thickness = 1;
-      DrawCircleSector(screen_center, radius,
-                       (i * 2 - 1) * angle_fraction / 2 + wheel_angle,
-                       (i * 2 + 1) * angle_fraction / 2 + wheel_angle, 0,
-                       colors[i % colors_count]);
+      const Color name_color = colors[i % colors_count];
+      DrawCircleSector(
+          screen_center, radius, (i * 2 - 1) * angle_fraction / 2 + wheel_angle,
+          (i * 2 + 1) * angle_fraction / 2 + wheel_angle, 0, name_color);
       DrawCircleSectorLinesEx(screen_center, radius,
                               (i * 2 - 1) * angle_fraction / 2 + wheel_angle,
                               (i * 2 + 1) * angle_fraction / 2 + wheel_angle, 0,
@@ -433,7 +441,7 @@ int main(int argc, char **argv) {
 
       DrawTextPro(wheel_name_font, text, screen_center,
                   (Vector2){-(radius - measurements.x) / 2, measurements.y / 2},
-                  text_angle, font_size, 1, BLACK);
+                  text_angle, font_size, 1, get_text_color_for_bg(name_color));
     }
 
     Vector2 point = {(GetScreenWidth() + radius + radius) / 2 - traingle_width,
@@ -452,8 +460,8 @@ int main(int argc, char **argv) {
           .y = GetScreenHeight() / 4.0f,
       };
 
-      DrawRectangleRounded(winner_rect, 0.25, 0,
-                           colors[winner_idx % colors_count]);
+      const Color w_color = colors[winner_idx % colors_count];
+      DrawRectangleRounded(winner_rect, 0.25, 0, w_color);
       DrawRectangleRoundedLines(winner_rect, 0.25, 0, BLACK);
 
       // TODO save the names length somewhere
@@ -465,7 +473,7 @@ int main(int argc, char **argv) {
       DrawTextEx(
           winner_name_font, winner_name,
           Vector2Subtract(screen_center, Vector2Scale(w_meausrments, 0.5f)),
-          w_font_size, 1, BLACK);
+          w_font_size, 1, get_text_color_for_bg(w_color));
     }
     EndDrawing();
   }
