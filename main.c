@@ -116,27 +116,10 @@ static int *code_points_from_unicode_str_arr(char **str_arr, unsigned arr_size,
   return codepointsNoDups;
 }
 
-static double get_wheel_speed(unsigned spin_frames, unsigned spin_end_frame,
-                              double max_spin_speed) {
-  // Use some shorter variable names here so the formula is more readable
-  // Max speed the wheel will reach
-  const double h = max_spin_speed;
-  // The frame at which the wheel shall reach its maximum speed
-  const double m = spin_end_frame / 4.0f;
-  // The smoothness of transition between speeds (the slope of the function)
-  const double k = 5;
-  // The frame at which the wheel reaches 0
-  const double l = spin_end_frame;
-  // The current frame since the wheel started spinning
-  const double x = spin_frames;
-
-  return h * pow(x / m, k * m / l) * pow((l - x) / (l - m), k * (l - m) / l);
-}
-
-static Font load_font_for_args(int argc, char **argv, int font_size) {
+static Font load_font_for_words(int word_count, char **words, int font_size) {
   int codepointCount = 0;
   int *codepointsNoDups =
-      code_points_from_unicode_str_arr(argv, argc, &codepointCount);
+      code_points_from_unicode_str_arr(words, word_count, &codepointCount);
 
   // Load font containing all the provided codepoint glyphs
   // A texture font atlas is automatically generated
@@ -169,6 +152,23 @@ void reverse_string(char **strings, unsigned str_count) {
     free(name_codepoints);
     free(name_utf);
   }
+}
+
+static double get_wheel_speed(unsigned spin_frames, unsigned spin_end_frame,
+                              double max_spin_speed) {
+  // Use some shorter variable names here so the formula is more readable
+  // Max speed the wheel will reach
+  const double h = max_spin_speed;
+  // The frame at which the wheel shall reach its maximum speed
+  const double m = spin_end_frame / 4.0f;
+  // The smoothness of transition between speeds (the slope of the function)
+  const double k = 5;
+  // The frame at which the wheel reaches 0
+  const double l = spin_end_frame;
+  // The current frame since the wheel started spinning
+  const double x = spin_frames;
+
+  return h * pow(x / m, k * m / l) * pow((l - x) / (l - m), k * (l - m) / l);
 }
 
 /*
@@ -336,7 +336,7 @@ int main(int argc, char **argv) {
 
   UnloadWave(wave);
 
-  Font font = load_font_for_args(conf.names_count, conf.names, font_size * 2);
+  Font font = load_font_for_words(conf.names_count, conf.names, font_size * 4);
 
   SetTargetFPS(FPS);
 
@@ -388,7 +388,7 @@ int main(int argc, char **argv) {
 
     DrawCircleV(screen_center, radius, LIGHTGRAY);
 
-    // i must be int for later calculation require negative numbers
+    // i must be an int for later calculation require negative numbers
     for (int i = 0; i < (int)conf.names_count; i++) {
       const char *text = conf.names[i];
       const Vector2 measurements = MeasureTextEx(font, text, font_size, 1);
@@ -429,7 +429,7 @@ int main(int argc, char **argv) {
                            colors[winner_idx % colors_count]);
       DrawRectangleRoundedLines(winner_rect, 0.25, 0, BLACK);
 
-      float w_font_size = font_size * 2;
+      float w_font_size = font_size * 4;
       Vector2 w_meausrments = MeasureTextEx(font, winner_name, w_font_size, 1);
       DrawTextEx(
           font, winner_name,
