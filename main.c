@@ -48,6 +48,15 @@ uint32_t pcg32_boundedrand_r(pcg32_random_t *rng, uint32_t bound) {
 
 #define FPS 60
 #define ARR_SIZE(arr) (sizeof(arr) / sizeof(*arr))
+#define BASE_FONT_SIZE 30
+
+typedef struct {
+  bool help;
+  unsigned max_speed;
+  unsigned spin_time;
+  char **names;
+  unsigned names_count;
+} Configs;
 
 static const unsigned char arimo_font_data[] = {
 #embed "./Arimo-VariableFont_wght.ttf"
@@ -64,6 +73,8 @@ static const Color colors[] = {
 };
 
 static const unsigned colors_count = ARR_SIZE(colors);
+
+static Configs conf = {0};
 
 static int *code_points_from_unicode_str_arr(char **str_arr, unsigned arr_size,
                                              int *result_count) {
@@ -135,6 +146,31 @@ static Font load_font_for_words(int word_count, char **words, int font_size) {
   return font;
 }
 
+Font *fonts = NULL;
+unsigned fonts_count = 0;
+
+// calculate the maximum font size for a given text length and container width
+int get_best_font_size(unsigned text_length, float width) {
+  // Not actuall character width, just a random number that works in place of
+  // actually checking the width for every font which would be costly.
+  const int character_width = 12;
+  return width / (character_width * text_length) * BASE_FONT_SIZE;
+}
+
+Font get_font(int font_size) {
+  for (unsigned i = 0; i < fonts_count; i++) {
+    if (fonts[i].baseSize == font_size)
+      return fonts[i];
+  }
+
+  fonts = realloc(fonts, sizeof *fonts * (fonts_count + 1));
+
+  fonts[fonts_count] =
+      load_font_for_words(conf.names_count, conf.names, font_size);
+
+  return fonts[fonts_count++];
+}
+
 void reverse_string(char **strings, unsigned str_count) {
   for (unsigned i = 0; i < str_count; i++) {
     int len;
@@ -189,14 +225,6 @@ Options I want to support:
   X(max_speed, m, required_argument, 15, "Max speed the wheel reaches")        \
   X(spin_time, t, required_argument, 10,                                       \
     "Time in seconds the wheel will spin before stopping")
-
-typedef struct {
-  bool help;
-  unsigned max_speed;
-  unsigned spin_time;
-  char **names;
-  unsigned names_count;
-} Configs;
 
 static void usage() {
   fprintf(stderr, "\nUsage:\n");
@@ -298,7 +326,7 @@ Configs parse_args(int argc, char **argv) {
 }
 
 int main(int argc, char **argv) {
-  Configs conf = parse_args(argc, argv);
+  conf = parse_args(argc, argv);
 
   if (conf.names_count < 1) {
     fprintf(stderr, "At least one name is required.\n");
@@ -317,9 +345,6 @@ int main(int argc, char **argv) {
   const float traingle_width = 20;
   const float traingle_height = 20;
 
-  // text consts
-  const float font_size = 22;
-
 #ifdef REVERSE_NAMES
   reverse_string(conf.names, conf.names_count);
 #endif
@@ -335,8 +360,6 @@ int main(int argc, char **argv) {
   Sound tick_sound = LoadSoundFromWave(wave);
 
   UnloadWave(wave);
-
-  Font font = load_font_for_words(conf.names_count, conf.names, font_size * 4);
 
   SetTargetFPS(FPS);
 
@@ -391,7 +414,11 @@ int main(int argc, char **argv) {
     // i must be an int for later calculation require negative numbers
     for (int i = 0; i < (int)conf.names_count; i++) {
       const char *text = conf.names[i];
-      const Vector2 measurements = MeasureTextEx(font, text, font_size, 1);
+      // TODO save the names length somewhere
+      const int font_size = get_best_font_size(strlen(text), radius);
+      Font wheel_name_font = get_font(font_size);
+      const Vector2 measurements =
+          MeasureTextEx(wheel_name_font, text, font_size, 1);
       const double text_angle = i * angle_fraction + wheel_angle;
 
       int line_thickness = 1;
@@ -404,7 +431,7 @@ int main(int argc, char **argv) {
                               (i * 2 + 1) * angle_fraction / 2 + wheel_angle, 0,
                               line_thickness * 0.5, BLACK);
 
-      DrawTextPro(font, text, screen_center,
+      DrawTextPro(wheel_name_font, text, screen_center,
                   (Vector2){-(radius - measurements.x) / 2, measurements.y / 2},
                   text_angle, font_size, 1, BLACK);
     }
@@ -429,10 +456,14 @@ int main(int argc, char **argv) {
                            colors[winner_idx % colors_count]);
       DrawRectangleRoundedLines(winner_rect, 0.25, 0, BLACK);
 
-      float w_font_size = font_size * 4;
-      Vector2 w_meausrments = MeasureTextEx(font, winner_name, w_font_size, 1);
+      // TODO save the names length somewhere
+      const int w_font_size =
+          get_best_font_size(strlen(winner_name), winner_rect.width);
+      Font winner_name_font = get_font(w_font_size);
+      Vector2 w_meausrments =
+          MeasureTextEx(winner_name_font, winner_name, w_font_size, 1);
       DrawTextEx(
-          font, winner_name,
+          winner_name_font, winner_name,
           Vector2Subtract(screen_center, Vector2Scale(w_meausrments, 0.5f)),
           w_font_size, 1, BLACK);
     }
