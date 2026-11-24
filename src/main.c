@@ -1,50 +1,15 @@
+#include "pcg.c"
+
 #include "raylib/raylib.h"
 #include "raylib/raymath.h"
+
 #include <errno.h>
 #include <getopt.h>
 #include <math.h>
-#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
-
-// *Really* minimal PCG32 code / (c) 2014 M.E. O'Neill / pcg-random.org
-// Licensed under Apache License 2.0 (NO WARRANTY, etc. see website)
-
-typedef struct {
-  uint64_t state;
-  uint64_t inc;
-} pcg32_random_t;
-
-uint32_t pcg32_random_r(pcg32_random_t *rng) {
-  uint64_t oldstate = rng->state;
-  // Advance internal state
-  rng->state = oldstate * 6364136223846793005ULL + (rng->inc | 1);
-  // Calculate output function (XSH RR), uses old state for max ILP
-  uint32_t xorshifted = ((oldstate >> 18u) ^ oldstate) >> 27u;
-  uint32_t rot = oldstate >> 59u;
-  return (xorshifted >> rot) | (xorshifted << ((-rot) & 31));
-}
-
-void pcg32_srandom_r(pcg32_random_t *rng, uint64_t initstate,
-                     uint64_t initseq) {
-  rng->state = 0U;
-  rng->inc = (initseq << 1u) | 1u;
-  pcg32_random_r(rng);
-  rng->state += initstate;
-  pcg32_random_r(rng);
-}
-
-uint32_t pcg32_boundedrand_r(pcg32_random_t *rng, uint32_t bound) {
-  uint32_t threshold = -bound % bound;
-
-  for (;;) {
-    uint32_t r = pcg32_random_r(rng);
-    if (r >= threshold)
-      return r % bound;
-  }
-}
 
 #define FPS 60
 #define ARR_SIZE(arr) (sizeof(arr) / sizeof(*arr))
@@ -58,11 +23,11 @@ typedef struct {
 } Configs;
 
 static const unsigned char arimo_font_data[] = {
-#embed "./Arimo-VariableFont_wght.ttf"
+#embed "../assets/Arimo-VariableFont_wght.ttf"
 };
 
 static const unsigned char tick_sound_data[] = {
-#embed "./ding.mp3"
+#embed "../assets/ding.mp3"
 };
 
 static const Color colors[] = {
@@ -149,15 +114,15 @@ Font *fonts = NULL;
 unsigned fonts_count = 0;
 
 // calculate the maximum font size for a given text length and container width
-int get_best_font_size(unsigned base_font_size, unsigned text_length,
-                       float width) {
+static int get_best_font_size(unsigned base_font_size, unsigned text_length,
+                              float width) {
   // Not actuall character width, just a random number that works in place of
   // actually checking the width for every font which would be costly.
   const int character_width = 12;
   return width / (character_width * text_length) * base_font_size;
 }
 
-Font get_font(int font_size) {
+static Font get_font(int font_size) {
   for (unsigned i = 0; i < fonts_count; i++) {
     if (fonts[i].baseSize == font_size)
       return fonts[i];
@@ -171,7 +136,7 @@ Font get_font(int font_size) {
   return fonts[fonts_count++];
 }
 
-void reverse_string(char **strings, unsigned str_count) {
+static void reverse_string(char **strings, unsigned str_count) {
   for (unsigned i = 0; i < str_count; i++) {
     int len;
     int *name_codepoints = LoadCodepoints(strings[i], &len);
@@ -238,7 +203,7 @@ static void usage() {
 
 // Following
 // https://ftp.gnu.org/old-gnu/Manuals/glibc-2.2.3/html_node/libc_516.html
-Configs parse_args(int argc, char **argv) {
+static Configs parse_args(int argc, char **argv) {
   Configs conf = {
 #define X(long_name, short_name, has_arg, default, description)                \
   .long_name = default,
@@ -326,10 +291,12 @@ Configs parse_args(int argc, char **argv) {
 }
 
 // Does not take into account alpha
-float get_color_luma(Color c) { return c.r * 0.3f + c.g * 0.59f + c.b * 0.11f; }
+static float get_color_luma(Color c) {
+  return c.r * 0.3f + c.g * 0.59f + c.b * 0.11f;
+}
 
 // Returns a color that would be readable on bg
-Color get_text_color_for_bg(Color bg) {
+static Color get_text_color_for_bg(Color bg) {
   return get_color_luma(bg) > 138 ? BLACK : WHITE;
 }
 

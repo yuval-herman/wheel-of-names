@@ -1,9 +1,9 @@
 clang-20 \
   -std=gnu23 \
-  -Wstrict-prototypes -Wall -Wextra \
+  -Werror -Wstrict-prototypes -Wall -Wextra -Wmissing-prototypes \
   -DREVERSE_NAMES \
   -o wheelofnames \
-  main.c \
-  ./raylib/libraylib.a \
+  src/main.c \
+  src/raylib/libraylib.a \
   -lm -lX11 \
-  -g -O0 -fsanitize=undefined,address
+  # -g -O0 -fsanitize=undefined,address
