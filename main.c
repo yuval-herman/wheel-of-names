@@ -48,7 +48,6 @@ uint32_t pcg32_boundedrand_r(pcg32_random_t *rng, uint32_t bound) {
 
 #define FPS 60
 #define ARR_SIZE(arr) (sizeof(arr) / sizeof(*arr))
-#define BASE_FONT_SIZE 30
 
 typedef struct {
   bool help;
@@ -150,11 +149,12 @@ Font *fonts = NULL;
 unsigned fonts_count = 0;
 
 // calculate the maximum font size for a given text length and container width
-int get_best_font_size(unsigned text_length, float width) {
+int get_best_font_size(unsigned base_font_size, unsigned text_length,
+                       float width) {
   // Not actuall character width, just a random number that works in place of
   // actually checking the width for every font which would be costly.
   const int character_width = 12;
-  return width / (character_width * text_length) * BASE_FONT_SIZE;
+  return width / (character_width * text_length) * base_font_size;
 }
 
 Font get_font(int font_size) {
@@ -423,7 +423,7 @@ int main(int argc, char **argv) {
     for (int i = 0; i < (int)conf.names_count; i++) {
       const char *text = conf.names[i];
       // TODO save the names length somewhere
-      const int font_size = get_best_font_size(strlen(text), radius);
+      const int font_size = get_best_font_size(15, strlen(text), radius);
       Font wheel_name_font = get_font(font_size);
       const Vector2 measurements =
           MeasureTextEx(wheel_name_font, text, font_size, 1);
@@ -466,7 +466,7 @@ int main(int argc, char **argv) {
 
       // TODO save the names length somewhere
       const int w_font_size =
-          get_best_font_size(strlen(winner_name), winner_rect.width);
+          get_best_font_size(35, strlen(winner_name), winner_rect.width);
       Font winner_name_font = get_font(w_font_size);
       Vector2 w_meausrments =
           MeasureTextEx(winner_name_font, winner_name, w_font_size, 1);
