@@ -66,9 +66,9 @@ static const unsigned char tick_sound_data[] = {
 };
 
 static const Color colors[] = {
-    LIGHTGRAY, GRAY,   DARKGRAY, YELLOW,     GOLD,      ORANGE,  PINK,
-    RED,       MAROON, GREEN,    LIME,       DARKGREEN, SKYBLUE, BLUE,
-    DARKBLUE,  PURPLE, VIOLET,   DARKPURPLE, BEIGE,     BROWN,   DARKBROWN,
+    DARKPURPLE, VIOLET,    YELLOW,    BROWN,    GOLD,  SKYBLUE, BLUE,
+    DARKBROWN,  DARKGREEN, PURPLE,    DARKGRAY, PINK,  RED,     LIME,
+    BEIGE,      GRAY,      LIGHTGRAY, DARKBLUE, GREEN, ORANGE,  MAROON,
 };
 
 static const unsigned colors_count = ARR_SIZE(colors);
