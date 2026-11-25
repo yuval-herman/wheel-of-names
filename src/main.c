@@ -1,30 +1,14 @@
+#define ARR_SIZE(arr) (sizeof(arr) / sizeof(*arr))
+
+#include "configs.c"
 #include "pcg.c"
+#include "text.c"
 
 #include "raylib/raylib.h"
 #include "raylib/raymath.h"
 
-#include <errno.h>
-#include <getopt.h>
 #include <math.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
 #include <time.h>
-
-#define FPS 60
-#define ARR_SIZE(arr) (sizeof(arr) / sizeof(*arr))
-
-typedef struct {
-  bool help;
-  unsigned max_speed;
-  unsigned spin_time;
-  char **names;
-  unsigned names_count;
-} Configs;
-
-static const unsigned char arimo_font_data[] = {
-#embed "../assets/Arimo-VariableFont_wght.ttf"
-};
 
 static const unsigned char tick_sound_data[] = {
 #embed "../assets/ding.mp3"
@@ -37,123 +21,6 @@ static const Color colors[] = {
 };
 
 static const unsigned colors_count = ARR_SIZE(colors);
-
-static Configs conf = {0};
-
-static int *code_points_from_unicode_str_arr(char **str_arr, unsigned arr_size,
-                                             int *result_count) {
-  if (arr_size == 0 || !str_arr) {
-    fprintf(stderr,
-            "attempt to load codepoints for zero length string array\n");
-    return 0;
-  }
-
-  char *merged_string;
-  unsigned merged_string_length = 0;
-  for (unsigned arr_idx = 0; arr_idx < arr_size; arr_idx++) {
-    merged_string_length += strlen(str_arr[arr_idx]);
-  }
-  merged_string = malloc(merged_string_length);
-  unsigned m_idx = 0;
-  for (unsigned arr_idx = 0; arr_idx < arr_size; arr_idx++) {
-    const unsigned str_len = strlen(str_arr[arr_idx]);
-    for (unsigned i = 0; i < str_len; i++) {
-      merged_string[m_idx++] = str_arr[arr_idx][i];
-    }
-  }
-
-  int codepointCount = 0;
-  int *codepoints = LoadCodepoints(merged_string, &codepointCount);
-  free(merged_string);
-
-  int codepointsNoDupsCount = codepointCount;
-  int *codepointsNoDups = calloc(codepointCount, sizeof(int));
-  memcpy(codepointsNoDups, codepoints, codepointCount * sizeof(int));
-
-  // Remove duplicates
-  for (int i = 0; i < codepointsNoDupsCount; i++) {
-    for (int j = i + 1; j < codepointsNoDupsCount; j++) {
-      if (codepointsNoDups[i] == codepointsNoDups[j]) {
-        for (int k = j; k < codepointsNoDupsCount - 1; k++)
-          codepointsNoDups[k] = codepointsNoDups[k + 1];
-
-        codepointsNoDupsCount--;
-        j--;
-      }
-    }
-  }
-
-  *result_count = codepointsNoDupsCount;
-
-  // resize to free unneeded memory
-  codepointsNoDups =
-      realloc(codepointsNoDups, codepointsNoDupsCount * sizeof(int));
-  return codepointsNoDups;
-}
-
-static Font load_font_for_words(int word_count, char **words, int font_size) {
-  int codepointCount = 0;
-  int *codepointsNoDups =
-      code_points_from_unicode_str_arr(words, word_count, &codepointCount);
-
-  // Load font containing all the provided codepoint glyphs
-  // A texture font atlas is automatically generated
-  Font font =
-      LoadFontFromMemory(".ttf", arimo_font_data, ARR_SIZE(arimo_font_data),
-                         font_size, codepointsNoDups, codepointCount);
-
-  free(codepointsNoDups);
-
-  // Set bilinear scale filter for better font scaling
-  SetTextureFilter(font.texture, TEXTURE_FILTER_BILINEAR);
-
-  return font;
-}
-
-Font *fonts = NULL;
-unsigned fonts_count = 0;
-
-// calculate the maximum font size for a given text length and container width
-static int get_best_font_size(unsigned base_font_size, unsigned text_length,
-                              float width) {
-  // Not actuall character width, just a random number that works in place of
-  // actually checking the width for every font which would be costly.
-  const int character_width = 12;
-  return width / (character_width * text_length) * base_font_size;
-}
-
-static Font get_font(int font_size) {
-  for (unsigned i = 0; i < fonts_count; i++) {
-    if (fonts[i].baseSize == font_size)
-      return fonts[i];
-  }
-
-  fonts = realloc(fonts, sizeof *fonts * (fonts_count + 1));
-
-  fonts[fonts_count] =
-      load_font_for_words(conf.names_count, conf.names, font_size);
-
-  return fonts[fonts_count++];
-}
-
-static void reverse_string(char **strings, unsigned str_count) {
-  for (unsigned i = 0; i < str_count; i++) {
-    int len;
-    int *name_codepoints = LoadCodepoints(strings[i], &len);
-
-    for (int c_idx = 0; c_idx < len / 2; c_idx++) {
-      const int temp = name_codepoints[c_idx];
-      name_codepoints[c_idx] = name_codepoints[len - 1 - c_idx];
-      name_codepoints[len - 1 - c_idx] = temp;
-    }
-    char *name_utf = LoadUTF8(name_codepoints, len);
-
-    memcpy(strings[i], name_utf, strlen(name_utf));
-
-    free(name_codepoints);
-    free(name_utf);
-  }
-}
 
 static double get_wheel_speed(unsigned spin_frames, unsigned spin_end_frame,
                               double max_spin_speed) {
@@ -170,124 +37,6 @@ static double get_wheel_speed(unsigned spin_frames, unsigned spin_end_frame,
   const double x = spin_frames;
 
   return h * pow(x / m, k * m / l) * pow((l - x) / (l - m), k * (l - m) / l);
-}
-
-/*
-Options I want to support:
--h, --help      - Show help
--m, --max_speed - Max speed the wheel reaches
--t, --spin_time - Time in seconds the wheel will spin before stopping
-*/
-
-#define short_no_argument ""
-#define short_required_argument ":"
-#define short_optional_argument "::"
-
-// X-macro for args, defines X as (long_name, short_name, has_arg, default,
-// description)
-#define ARGS                                                                   \
-  X(help, h, no_argument, false, "Show help")                                  \
-  X(max_speed, m, required_argument, 15, "Max speed the wheel reaches")        \
-  X(spin_time, t, required_argument, 10,                                       \
-    "Time in seconds the wheel will spin before stopping")
-
-static void usage() {
-  fprintf(stderr, "\nUsage:\n");
-  fprintf(stderr, " wheelofnames [options] [--] [names]\n\n");
-  fprintf(stderr, "Options:\n");
-#define X(long_name, short_name, has_arg, default, description)                \
-  fprintf(stderr, " -%c, --%-20s %s\n", *#short_name, #long_name, description);
-  ARGS
-#undef X
-}
-
-// Following
-// https://ftp.gnu.org/old-gnu/Manuals/glibc-2.2.3/html_node/libc_516.html
-static Configs parse_args(int argc, char **argv) {
-  Configs conf = {
-#define X(long_name, short_name, has_arg, default, description)                \
-  .long_name = default,
-      ARGS
-#undef X
-  };
-  int c;
-
-  static struct option long_options[] = {
-#define X(long_name, short_name, has_arg, default, description)                \
-  {#long_name, has_arg, 0, *#short_name},
-      ARGS
-#undef X
-      {0},
-  };
-
-  while (true) {
-    char *endptr;
-    errno = 0;
-    /* getopt_long stores the option index here. */
-    int option_index = 0;
-
-#define X(long_name, short_name, has_arg, default, description)                \
-  #short_name short_##has_arg
-    c = getopt_long(argc, argv, ARGS, long_options, &option_index);
-#undef X
-
-    /* Detect the end of the options. */
-    if (c == -1)
-      break;
-
-    switch (c) {
-    case 'h':
-      // We never actually return from this function if the user pass the help
-      // flag. If another handling is required, changing this behaviour should
-      // be trivial.
-      usage();
-      exit(0);
-      break;
-
-    case 'm':
-      long max_speed = strtol(optarg, &endptr, 10);
-
-      if (errno == ERANGE || *endptr != '\0' || endptr == optarg ||
-          max_speed < 0) {
-        fprintf(stderr, "Invalid integer for --max_speed: '%s'\n", optarg);
-        exit(1);
-      }
-
-      conf.max_speed = max_speed;
-      break;
-
-    case 't':
-      long spin_time = strtol(optarg, &endptr, 10);
-
-      if (errno == ERANGE || *endptr != '\0' || endptr == optarg ||
-          spin_time < 0) {
-        fprintf(stderr, "Invalid integer for --spin_time: '%s'\n", optarg);
-        exit(1);
-      }
-
-      conf.spin_time = spin_time;
-      break;
-
-    case '?':
-      /* getopt_long already printed an error message. */
-      break;
-
-    default:
-      fprintf(stderr,
-              "%s encountered an unrecoverable error while parsing arguments\n",
-              *argv);
-      exit(1);
-    }
-  }
-
-  conf.names = argv + optind;
-  conf.names_count = argc - optind;
-  printf("non-option ARGV-elements: ");
-  for (unsigned i = 0; i < conf.names_count; i++)
-    printf("%s ", conf.names[i]);
-  putchar('\n');
-
-  return conf;
 }
 
 // Does not take into account alpha
@@ -310,6 +59,7 @@ int main(int argc, char **argv) {
   }
 
   // init and set constants
+  SetTraceLogLevel(LOG_WARNING);
 
   pcg32_random_t rng;
   pcg32_srandom_r(&rng, time(NULL) ^ (intptr_t)&printf,
