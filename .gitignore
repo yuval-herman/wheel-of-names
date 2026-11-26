@@ -1,3 +1,5 @@
 /wheelofnames
 /raylib
 /build
+/compile_commands.json
+/.cache
