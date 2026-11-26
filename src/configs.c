@@ -1,33 +1,17 @@
+#include "configs.h"
+
 #include <errno.h>
 #include <getopt.h>
 #include <stdio.h>
 #include <stdlib.h>
 
-#define FPS 60
-
-typedef struct {
-  bool help;
-  unsigned max_speed;
-  unsigned spin_time;
-  char **names;
-  unsigned names_count;
-} Configs;
-
-static Configs conf = {0};
+Configs conf = {0};
 
 #define short_no_argument ""
 #define short_required_argument ":"
 #define short_optional_argument "::"
 
-// X-macro for args, defines X as (long_name, short_name, has_arg, default,
-// description)
-#define ARGS                                                                   \
-  X(help, h, no_argument, false, "Show help")                                  \
-  X(max_speed, m, required_argument, 15, "Max speed the wheel reaches")        \
-  X(spin_time, t, required_argument, 10,                                       \
-    "Time in seconds the wheel will spin before stopping")
-
-static void usage() {
+void usage() {
   fprintf(stderr, "\nUsage:\n");
   fprintf(stderr, " wheelofnames [options] [--] [names]\n\n");
   fprintf(stderr, "Options:\n");
@@ -39,7 +23,7 @@ static void usage() {
 
 // Following
 // https://ftp.gnu.org/old-gnu/Manuals/glibc-2.2.3/html_node/libc_516.html
-static Configs parse_args(int argc, char **argv) {
+Configs parse_args(int argc, char **argv) {
   Configs conf = {
 #define X(long_name, short_name, has_arg, default, description)                \
   .long_name = default,

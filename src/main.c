@@ -1,13 +1,14 @@
-#define ARR_SIZE(arr) (sizeof(arr) / sizeof(*arr))
-
-#include "configs.c"
-#include "pcg.c"
-#include "text.c"
+#include "configs.h"
+#include "pcg.h"
+#include "text.h"
+#include "utils.h"
 
 #include "raylib/raylib.h"
 #include "raylib/raymath.h"
 
 #include <math.h>
+#include <stdio.h>
+#include <string.h>
 #include <time.h>
 
 static const unsigned char tick_sound_data[] = {

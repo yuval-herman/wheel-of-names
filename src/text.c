@@ -1,15 +1,17 @@
+#include "text.h"
+#include "configs.h"
+#include "utils.h"
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
-#include "raylib/raylib.h"
 
 static const unsigned char arimo_font_data[] = {
 #embed "../assets/Arimo-VariableFont_wght.ttf"
 };
 
-static int *code_points_from_unicode_str_arr(char **str_arr, unsigned arr_size,
-                                             int *result_count) {
+int *code_points_from_unicode_str_arr(char **str_arr, unsigned arr_size,
+                                      int *result_count) {
   if (arr_size == 0 || !str_arr) {
     fprintf(stderr,
             "attempt to load codepoints for zero length string array\n");
@@ -59,7 +61,7 @@ static int *code_points_from_unicode_str_arr(char **str_arr, unsigned arr_size,
   return codepointsNoDups;
 }
 
-static Font load_font_for_words(int word_count, char **words, int font_size) {
+Font load_font_for_words(int word_count, char **words, int font_size) {
   int codepointCount = 0;
   int *codepointsNoDups =
       code_points_from_unicode_str_arr(words, word_count, &codepointCount);
@@ -82,15 +84,15 @@ Font *fonts = NULL;
 unsigned fonts_count = 0;
 
 // calculate the maximum font size for a given text length and container width
-static int get_best_font_size(unsigned base_font_size, unsigned text_length,
-                              float width) {
+int get_best_font_size(unsigned base_font_size, unsigned text_length,
+                       float width) {
   // Not actuall character width, just a random number that works in place of
   // actually checking the width for every font which would be costly.
   const int character_width = 12;
   return width / (character_width * text_length) * base_font_size;
 }
 
-static Font get_font(int font_size) {
+Font get_font(int font_size) {
   for (unsigned i = 0; i < fonts_count; i++) {
     if (fonts[i].baseSize == font_size)
       return fonts[i];
@@ -104,7 +106,7 @@ static Font get_font(int font_size) {
   return fonts[fonts_count++];
 }
 
-static void reverse_string(char **strings, unsigned str_count) {
+void reverse_string(char **strings, unsigned str_count) {
   for (unsigned i = 0; i < str_count; i++) {
     int len;
     int *name_codepoints = LoadCodepoints(strings[i], &len);

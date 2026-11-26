@@ -1,13 +1,18 @@
 // *Really* minimal PCG32 code / (c) 2014 M.E. O'Neill / pcg-random.org
 // Licensed under Apache License 2.0 (NO WARRANTY, etc. see website)
-#include <stdint.h>
 
-typedef struct {
-  uint64_t state;
-  uint64_t inc;
-} pcg32_random_t;
+#include "pcg.h"
 
-static uint32_t pcg32_random_r(pcg32_random_t *rng) {
+void pcg32_srandom_r(pcg32_random_t *rng, uint64_t initstate,
+                     uint64_t initseq) {
+  rng->state = 0U;
+  rng->inc = (initseq << 1u) | 1u;
+  pcg32_random_r(rng);
+  rng->state += initstate;
+  pcg32_random_r(rng);
+}
+
+uint32_t pcg32_random_r(pcg32_random_t *rng) {
   uint64_t oldstate = rng->state;
   // Advance internal state
   rng->state = oldstate * 6364136223846793005ULL + (rng->inc | 1);
@@ -17,16 +22,7 @@ static uint32_t pcg32_random_r(pcg32_random_t *rng) {
   return (xorshifted >> rot) | (xorshifted << ((-rot) & 31));
 }
 
-static void pcg32_srandom_r(pcg32_random_t *rng, uint64_t initstate,
-                            uint64_t initseq) {
-  rng->state = 0U;
-  rng->inc = (initseq << 1u) | 1u;
-  pcg32_random_r(rng);
-  rng->state += initstate;
-  pcg32_random_r(rng);
-}
-
-static uint32_t pcg32_boundedrand_r(pcg32_random_t *rng, uint32_t bound) {
+uint32_t pcg32_boundedrand_r(pcg32_random_t *rng, uint32_t bound) {
   uint32_t threshold = -bound % bound;
 
   for (;;) {
