@@ -3,18 +3,21 @@
 
 #define FPS 60
 
-// X-macro for args, defines X as (long_name, short_name, has_arg, default,
-// description)
+// X-macro for args, defines X as (type, long_name, short_name, has_arg,
+// default, description)
 #define ARGS                                                                   \
-  X(help, h, no_argument, false, "Show help")                                  \
-  X(max_speed, m, required_argument, 15, "Max speed the wheel reaches")        \
-  X(spin_time, t, required_argument, 10,                                       \
+  X(bool, help, h, no_argument, false, "Show help")                            \
+  X(unsigned, max_speed, m, required_argument, 15,                             \
+    "Max speed the wheel reaches")                                             \
+  X(unsigned, spin_time, t, required_argument, 10,                             \
     "Time in seconds the wheel will spin before stopping")
 
 typedef struct {
-  bool help;
-  unsigned max_speed;
-  unsigned spin_time;
+#define X(type, long_name, short_name, has_arg, default, description)          \
+  type long_name;
+  ARGS
+#undef X
+
   char **names;
   unsigned names_count;
 } Configs;

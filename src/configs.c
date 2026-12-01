@@ -15,7 +15,7 @@ void usage() {
   fprintf(stderr, "\nUsage:\n");
   fprintf(stderr, " wheelofnames [options] [--] [names]\n\n");
   fprintf(stderr, "Options:\n");
-#define X(long_name, short_name, has_arg, default, description)                \
+#define X(type, long_name, short_name, has_arg, default, description)          \
   fprintf(stderr, " -%c, --%-20s %s\n", *#short_name, #long_name, description);
   ARGS
 #undef X
@@ -24,16 +24,16 @@ void usage() {
 // Following
 // https://ftp.gnu.org/old-gnu/Manuals/glibc-2.2.3/html_node/libc_516.html
 Configs parse_args(int argc, char **argv) {
+  // Fill the conf struct with default values
   Configs conf = {
-#define X(long_name, short_name, has_arg, default, description)                \
+#define X(type, long_name, short_name, has_arg, default, description)          \
   .long_name = default,
       ARGS
 #undef X
   };
-  int c;
 
   static struct option long_options[] = {
-#define X(long_name, short_name, has_arg, default, description)                \
+#define X(type, long_name, short_name, has_arg, default, description)          \
   {#long_name, has_arg, 0, *#short_name},
       ARGS
 #undef X
@@ -46,9 +46,10 @@ Configs parse_args(int argc, char **argv) {
     /* getopt_long stores the option index here. */
     int option_index = 0;
 
-#define X(long_name, short_name, has_arg, default, description)                \
+    // Here we use the X-MACRO to get the shortopts string `getopt_long` uses
+#define X(type, long_name, short_name, has_arg, default, description)          \
   #short_name short_##has_arg
-    c = getopt_long(argc, argv, ARGS, long_options, &option_index);
+    int c = getopt_long(argc, argv, ARGS, long_options, &option_index);
 #undef X
 
     /* Detect the end of the options. */
