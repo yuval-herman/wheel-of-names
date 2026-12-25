@@ -9,7 +9,6 @@ COMP_DB_FRAGS := $(OBJS:.o=.frag)
 CC := clang-20
 CFLAGS := -std=gnu23 \
           -Werror -Wstrict-prototypes -Wall -Wextra -Wmissing-prototypes \
-          -DREVERSE_NAMES \
           -I$(SRC_DIR) \
           -MMD -MP
 
