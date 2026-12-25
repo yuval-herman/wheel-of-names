@@ -106,21 +106,19 @@ Font get_font(int font_size) {
   return fonts[fonts_count++];
 }
 
-void reverse_string(char **strings, unsigned str_count) {
-  for (unsigned i = 0; i < str_count; i++) {
-    int len;
-    int *name_codepoints = LoadCodepoints(strings[i], &len);
+void reverse_string(char *string) {
+  int len;
+  int *name_codepoints = LoadCodepoints(string, &len);
 
-    for (int c_idx = 0; c_idx < len / 2; c_idx++) {
-      const int temp = name_codepoints[c_idx];
-      name_codepoints[c_idx] = name_codepoints[len - 1 - c_idx];
-      name_codepoints[len - 1 - c_idx] = temp;
-    }
-    char *name_utf = LoadUTF8(name_codepoints, len);
-
-    memcpy(strings[i], name_utf, strlen(name_utf));
-
-    free(name_codepoints);
-    free(name_utf);
+  for (int c_idx = 0; c_idx < len / 2; c_idx++) {
+    const int temp = name_codepoints[c_idx];
+    name_codepoints[c_idx] = name_codepoints[len - 1 - c_idx];
+    name_codepoints[len - 1 - c_idx] = temp;
   }
+  char *name_utf = LoadUTF8(name_codepoints, len);
+
+  memcpy(string, name_utf, strlen(name_utf));
+
+  UnloadCodepoints(name_codepoints);
+  free(name_utf);
 }

@@ -8,5 +8,6 @@ Font load_font_for_words(int word_count, char **words, int font_size);
 int get_best_font_size(unsigned base_font_size, unsigned text_length,
                        float width);
 Font get_font(int font_size);
-void reverse_string(char **strings, unsigned str_count);
+// Reverse the order for a utf-8 encoded string
+void reverse_string(char *string);
 #endif

@@ -50,6 +50,24 @@ static Color get_text_color_for_bg(Color bg) {
   return get_color_luma(bg) > 138 ? BLACK : WHITE;
 }
 
+// Reverse the direction for strings with RTL characters so the appear correctly
+// in UI
+static void fix_rtl_strings(char **strings, unsigned strings_count) {
+  for (unsigned str_idx = 0; str_idx < strings_count; str_idx++) {
+    char *str = strings[str_idx];
+    int codepoint_size = 0;
+    int codepoint = GetCodepointNext(str, &codepoint_size);
+    // If the first codepoint is in RTL range, reverse the whole string. We
+    // don't handle mixed RTL, it's too complex and rether pointless for the
+    // scope of this program.
+    // NOTE: We only support Hebrew RTL, we don't need anything else right now.
+    if ((codepoint >= 0x0590 && codepoint <= 0x05FF) ||
+        (codepoint >= 0xFB1D && codepoint <= 0xFB4F)) {
+      reverse_string(str);
+    }
+  }
+}
+
 int main(int argc, char **argv) {
   conf = parse_args(argc, argv);
 
@@ -71,9 +89,7 @@ int main(int argc, char **argv) {
   const float traingle_width = 20;
   const float traingle_height = 20;
 
-#ifdef REVERSE_NAMES
-  reverse_string(conf.names, conf.names_count);
-#endif
+  fix_rtl_strings(conf.names, conf.names_count);
 
   SetConfigFlags(FLAG_WINDOW_RESIZABLE | FLAG_MSAA_4X_HINT);
   InitWindow(800, 600, "Wheel of names");
