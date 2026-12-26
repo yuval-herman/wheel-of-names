@@ -4,6 +4,7 @@
 #include <getopt.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 Configs conf = {0};
 
@@ -19,6 +20,24 @@ void usage() {
   fprintf(stderr, " -%c, --%-20s %s\n", *#short_name, #long_name, description);
   ARGS
 #undef X
+}
+
+static char **remove_empty_string(char **strings, int strings_count,
+                                  unsigned *clean_count) {
+  char **clean_strings = malloc(sizeof(char *) * strings_count);
+  *clean_count = 0;
+
+  for (int i = 0; i < strings_count; i++) {
+    unsigned len = strlen(strings[i]);
+    if (len) {
+      clean_strings[*clean_count] = malloc(len + 1);
+      memcpy(clean_strings[*clean_count], strings[i], len + 1);
+      (*clean_count)++;
+    }
+  }
+
+  clean_strings = realloc(clean_strings, sizeof(char *) * *clean_count);
+  return clean_strings;
 }
 
 // Following
@@ -101,8 +120,8 @@ Configs parse_args(int argc, char **argv) {
     }
   }
 
-  conf.names = argv + optind;
-  conf.names_count = argc - optind;
+  conf.names =
+      remove_empty_string(argv + optind, argc - optind, &conf.names_count);
 
   return conf;
 }
