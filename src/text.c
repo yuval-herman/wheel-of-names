@@ -73,10 +73,6 @@ Font load_font_for_words(int word_count, char **words, int font_size) {
                          font_size, codepointsNoDups, codepointCount);
 
   free(codepointsNoDups);
-
-  // Set bilinear scale filter for better font scaling
-  SetTextureFilter(font.texture, TEXTURE_FILTER_BILINEAR);
-
   return font;
 }
 
