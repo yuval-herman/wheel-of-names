@@ -75,6 +75,10 @@ Font load_font_for_words(int word_count, char **words, int font_size) {
       LoadFontFromMemory(".ttf", arimo_font_data, ARR_SIZE(arimo_font_data),
                          font_size, codepointsNoDups, codepointCount);
 
+
+  // Set bilinear scale filter for better font scaling
+  SetTextureFilter(font.texture, TEXTURE_FILTER_BILINEAR);
+
   free(codepointsNoDups);
   return font;
 }
