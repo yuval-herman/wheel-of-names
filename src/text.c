@@ -23,7 +23,8 @@ int *code_points_from_unicode_str_arr(char **str_arr, unsigned arr_size,
   for (unsigned arr_idx = 0; arr_idx < arr_size; arr_idx++) {
     merged_string_length += strlen(str_arr[arr_idx]);
   }
-  merged_string = malloc(merged_string_length);
+  merged_string = malloc(merged_string_length + 1);
+  merged_string[merged_string_length] = '\0';
   unsigned m_idx = 0;
   for (unsigned arr_idx = 0; arr_idx < arr_size; arr_idx++) {
     const unsigned str_len = strlen(str_arr[arr_idx]);
@@ -40,6 +41,8 @@ int *code_points_from_unicode_str_arr(char **str_arr, unsigned arr_size,
   int *codepointsNoDups = calloc(codepointCount, sizeof(int));
   memcpy(codepointsNoDups, codepoints, codepointCount * sizeof(int));
 
+  // TODO: I'd like to solve this with a hashmap, bitset, or any other type of
+  // set at some point. But it's fast enough right now.
   // Remove duplicates
   for (int i = 0; i < codepointsNoDupsCount; i++) {
     for (int j = i + 1; j < codepointsNoDupsCount; j++) {
