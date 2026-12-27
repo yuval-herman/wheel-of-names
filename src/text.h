@@ -5,8 +5,8 @@
 int *code_points_from_unicode_str_arr(char **str_arr, unsigned arr_size,
                                       int *result_count);
 Font load_font_for_words(int word_count, char **words, int font_size);
-int get_best_font_size(unsigned base_font_size, unsigned text_length,
-                       float width);
+// Calculate the optimal font size so the given text will fill the rectangle
+int get_font_size_for_rect(char *text, float width,float height);
 Font get_font(int font_size);
 // Reverse the order for a utf-8 encoded string
 void reverse_string(char *string);

@@ -6,6 +6,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#define BASE_FONT_SIZE 10
+
 static const unsigned char arimo_font_data[] = {
 #embed "../assets/Arimo-VariableFont_wght.ttf"
 };
@@ -75,7 +77,6 @@ Font load_font_for_words(int word_count, char **words, int font_size) {
       LoadFontFromMemory(".ttf", arimo_font_data, ARR_SIZE(arimo_font_data),
                          font_size, codepointsNoDups, codepointCount);
 
-
   // Set bilinear scale filter for better font scaling
   SetTextureFilter(font.texture, TEXTURE_FILTER_BILINEAR);
 
@@ -86,13 +87,15 @@ Font load_font_for_words(int word_count, char **words, int font_size) {
 Font *fonts = NULL;
 unsigned fonts_count = 0;
 
-// calculate the maximum font size for a given text length and container width
-int get_best_font_size(unsigned base_font_size, unsigned text_length,
-                       float width) {
-  // Not actuall character width, just a random number that works in place of
-  // actually checking the width for every font which would be costly.
-  const int character_width = 12;
-  return width / (character_width * text_length) * base_font_size;
+int get_font_size_for_rect(char *text, float width, float height) {
+  Font font = get_font(BASE_FONT_SIZE);
+  Vector2 measurements = MeasureTextEx(font, text, BASE_FONT_SIZE, 1);
+  measurements.x /= BASE_FONT_SIZE;
+  measurements.y /= BASE_FONT_SIZE;
+  // Suggestion based on width
+  float width_font = width / measurements.x;
+  float height_font = height / measurements.y;
+  return width_font < height_font ? width_font : height_font;
 }
 
 Font get_font(int font_size) {

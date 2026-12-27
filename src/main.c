@@ -8,7 +8,6 @@
 
 #include <math.h>
 #include <stdio.h>
-#include <string.h>
 #include <time.h>
 
 static const unsigned char tick_sound_data[] = {
@@ -155,9 +154,10 @@ int main(int argc, char **argv) {
 
     // i must be an int for later calculation require negative numbers
     for (int i = 0; i < (int)conf.names_count; i++) {
-      const char *text = conf.names[i];
+      char *text = conf.names[i];
       // TODO save the names length somewhere
-      const int font_size = get_best_font_size(15, strlen(text), radius);
+      const int font_size =
+          get_font_size_for_rect(text, radius, radius / conf.names_count);
       Font wheel_name_font = get_font(font_size);
       const Vector2 measurements =
           MeasureTextEx(wheel_name_font, text, font_size, 1);
@@ -199,8 +199,8 @@ int main(int argc, char **argv) {
       DrawRectangleRoundedLines(winner_rect, 0.25, 0, BLACK);
 
       // TODO save the names length somewhere
-      const int w_font_size =
-          get_best_font_size(35, strlen(winner_name), winner_rect.width);
+      const int w_font_size = get_font_size_for_rect(
+          winner_name, winner_rect.width, winner_rect.height);
       Font winner_name_font = get_font(w_font_size);
       Vector2 w_meausrments =
           MeasureTextEx(winner_name_font, winner_name, w_font_size, 1);
