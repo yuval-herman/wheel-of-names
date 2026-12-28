@@ -107,10 +107,10 @@ int main(int argc, char **argv) {
   double wheel_angle = 0;
   bool is_spinning = false;
   unsigned spin_frames = 0;
+  double spin_speed = 0;
   char *winner_name = NULL;
   unsigned winner_idx;
   while (!WindowShouldClose()) {
-    double spin_speed = 0;
     if (is_spinning) {
       spin_speed =
           get_wheel_speed(spin_frames++, conf.spin_time * FPS, conf.max_speed);
