@@ -2,6 +2,7 @@
 
 #include <errno.h>
 #include <getopt.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -88,7 +89,7 @@ Configs parse_args(int argc, char **argv) {
       long max_speed = strtol(optarg, &endptr, 10);
 
       if (errno == ERANGE || *endptr != '\0' || endptr == optarg ||
-          max_speed < 0) {
+          max_speed <= 0 || max_speed > UINT_MAX) {
         fprintf(stderr, "Invalid integer for --max_speed: '%s'\n", optarg);
         exit(1);
       }
@@ -100,7 +101,7 @@ Configs parse_args(int argc, char **argv) {
       long spin_time = strtol(optarg, &endptr, 10);
 
       if (errno == ERANGE || *endptr != '\0' || endptr == optarg ||
-          spin_time < 0) {
+          spin_time <= 0 || spin_time > UINT_MAX) {
         fprintf(stderr, "Invalid integer for --spin_time: '%s'\n", optarg);
         exit(1);
       }

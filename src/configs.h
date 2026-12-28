@@ -1,7 +1,7 @@
 #ifndef CONFIG_H
 #define CONFIG_H
 
-#define FPS 60
+#define FPS 60u
 
 // X-macro for args, defines X as (type, long_name, short_name, has_arg,
 // default, description)
